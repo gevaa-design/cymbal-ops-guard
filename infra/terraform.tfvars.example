@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars locally (ignored by git). Never commit real IDs.
+project_id  = "your-synthetic-gcp-project-id"
+region      = "us-central1"
+environment = "dev"
