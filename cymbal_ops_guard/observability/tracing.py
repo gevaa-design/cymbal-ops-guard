@@ -80,12 +80,18 @@ def configure_tracing(
         use_cloud_trace = os.getenv("CYMBAL_ENABLE_CLOUD_TRACE", "False").lower() == "true"
 
     if not _TRACING_CONFIGURED or in_memory:
-        resource = Resource.create({"service.name": resolved_service})
-        provider = TracerProvider(resource=resource)
+        existing = trace.get_tracer_provider()
+        if isinstance(existing, TracerProvider):
+            provider = existing
+        else:
+            resource = Resource.create({"service.name": resolved_service})
+            provider = TracerProvider(resource=resource)
+            trace.set_tracer_provider(provider)
 
         if in_memory:
-            _IN_MEMORY_EXPORTER = InMemorySpanExporter()
-            provider.add_span_processor(SimpleSpanProcessor(_IN_MEMORY_EXPORTER))
+            if _IN_MEMORY_EXPORTER is None:
+                _IN_MEMORY_EXPORTER = InMemorySpanExporter()
+                provider.add_span_processor(SimpleSpanProcessor(_IN_MEMORY_EXPORTER))
         elif use_cloud_trace:
             try:
                 from opentelemetry.exporter.cloud_trace import CloudTraceSpanExporter
@@ -95,11 +101,10 @@ def configure_tracing(
                 provider.add_span_processor(BatchSpanProcessor(exporter))
             except Exception:
                 provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
-        else:
+        elif _IN_MEMORY_EXPORTER is None:
             _IN_MEMORY_EXPORTER = InMemorySpanExporter()
             provider.add_span_processor(SimpleSpanProcessor(_IN_MEMORY_EXPORTER))
 
-        trace.set_tracer_provider(provider)
         _TRACING_CONFIGURED = True
 
     return trace.get_tracer(resolved_service)
